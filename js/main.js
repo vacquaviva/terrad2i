@@ -1,6 +1,19 @@
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
-const SITE_ASSET_VERSION = '20261101-ai4progress-seo';
+const SITE_ASSET_VERSION = '20261210-prerender';
+
+const escapeText = value => String(value ?? '')
+  .replaceAll('&', '&amp;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;')
+  .replaceAll('"', '&quot;')
+  .replaceAll("'", '&#39;');
+const escapeAttribute = escapeText;
+function richHTML(value) {
+  const tags = [];
+  const tokenized = String(value ?? '').replace(/<[^>]+>/g, tag => `\u0000${tags.push(tag) - 1}\u0000`);
+  return escapeText(tokenized).replace(/\u0000(\d+)\u0000/g, (_, index) => tags[Number(index)]);
+}
 
 async function loadJSON(path) {
   const separator = path.includes('?') ? '&' : '?';
@@ -58,10 +71,10 @@ async function initSlider() {
 }
 
 function projectMarkup(item, includeAnchor = false) {
-  const id = includeAnchor ? ` id="${item.url.replace('#', '')}"` : '';
-  return `<article class="project-card"${id} data-tags="${item.tags.join('|').toLowerCase()}">
-    <img src="${item.image}" alt="${item.alt}" loading="lazy">
-    <div class="card-body"><h3>${item.title}</h3><p>${item.description}</p></div>
+  const id = includeAnchor ? ` id="${escapeAttribute(item.url.replace('#', ''))}"` : '';
+  return `<article class="project-card"${id} data-tags="${escapeAttribute(item.tags.join('|').toLowerCase())}">
+    <img src="${escapeAttribute(item.image)}" alt="${escapeAttribute(item.alt)}" loading="lazy">
+    <div class="card-body"><h3>${escapeText(item.title)}</h3><p>${richHTML(item.description)}</p></div>
   </article>`;
 }
 
@@ -86,15 +99,15 @@ async function initPeople() {
   if (!piRoot && !memberRoot) return;
   const people = await loadJSON('data/people.yml');
   const links = person => (person.links || []).map(link => {
-    if (link.type === 'github') return `<a class="person-icon-link" href="${link.url}" target="_blank" rel="noopener" aria-label="${person.name} GitHub"><img src="assets/logo/github-mark-120px-plus_orig.png" alt=""></a>`;
-    if (link.type === 'linkedin') return `<a class="person-icon-link" href="${link.url}" target="_blank" rel="noopener" aria-label="${person.name} LinkedIn"><img src="assets/logo/linkedin-logo_orig.png" alt=""></a>`;
-    return `<a class="person-text-link" href="${link.url}" target="_blank" rel="noopener">${link.label}</a>`;
+    if (link.type === 'github') return `<a class="person-icon-link" href="${escapeAttribute(link.url)}" target="_blank" rel="noopener" aria-label="${escapeAttribute(person.name)} GitHub"><img src="assets/logo/github-mark-120px-plus_orig.png" alt=""></a>`;
+    if (link.type === 'linkedin') return `<a class="person-icon-link" href="${escapeAttribute(link.url)}" target="_blank" rel="noopener" aria-label="${escapeAttribute(person.name)} LinkedIn"><img src="assets/logo/linkedin-logo_orig.png" alt=""></a>`;
+    return `<a class="person-text-link" href="${escapeAttribute(link.url)}" target="_blank" rel="noopener">${escapeText(link.label)}</a>`;
   }).join('');
-  const role = person => [person.position, person.affiliation].filter(Boolean).join(', ');
-  const bio = person => person.bio.split(/\n\s*\n/).map(paragraph => `<p>${paragraph}</p>`).join('');
+  const role = person => [person.position, person.affiliation].filter(Boolean).map(escapeText).join(', ');
+  const bio = person => String(person.bio ?? '').split(/\n\s*\n/).map(paragraph => `<p>${richHTML(paragraph)}</p>`).join('');
   const pi = people.find(person => person.group === 'pi');
-  if (piRoot) piRoot.innerHTML = `<article class="pi-card"><img src="${pi.photo}" alt="${pi.alt}"><div class="card-body"><p class="eyebrow">Principal Investigator</p><h2>${pi.name}</h2><p class="person-position">${role(pi)}</p>${bio(pi)}<div class="person-links">${links(pi)}</div></div></article>`;
-  if (memberRoot) memberRoot.innerHTML = people.map(person => `<article class="person-card"><img src="${person.photo}" alt="${person.alt}" loading="lazy"><div class="card-body"><h3>${person.name}</h3><p class="person-position">${role(person)}</p>${bio(person)}<div class="person-links">${links(person)}</div></div></article>`).join('');
+  if (piRoot) piRoot.innerHTML = `<article class="pi-card"><img src="${escapeAttribute(pi.photo)}" alt="${escapeAttribute(pi.alt)}"><div class="card-body"><p class="eyebrow">Principal Investigator</p><h2>${escapeText(pi.name)}</h2><p class="person-position">${role(pi)}</p>${bio(pi)}<div class="person-links">${links(pi)}</div></div></article>`;
+  if (memberRoot) memberRoot.innerHTML = people.map(person => `<article class="person-card"><img src="${escapeAttribute(person.photo)}" alt="${escapeAttribute(person.alt)}" loading="lazy"><div class="card-body"><h3>${escapeText(person.name)}</h3><p class="person-position">${role(person)}</p>${bio(person)}<div class="person-links">${links(person)}</div></div></article>`).join('');
 }
 
 async function initProjects() {
@@ -105,7 +118,7 @@ async function initProjects() {
   root.innerHTML = items.map(item => projectMarkup(item, true)).join('');
   if (!filters) return;
   const tags = [...new Set(items.flatMap(item => item.tags))].sort();
-  filters.innerHTML = `<button class="filter-button is-active" data-filter="all">All</button>${tags.map(tag => `<button class="filter-button" data-filter="${tag.toLowerCase()}">${tag}</button>`).join('')}`;
+  filters.innerHTML = `<button class="filter-button is-active" data-filter="all">All</button>${tags.map(tag => `<button class="filter-button" data-filter="${escapeAttribute(tag.toLowerCase())}">${escapeText(tag)}</button>`).join('')}`;
   filters.addEventListener('click', event => {
     const button = event.target.closest('[data-filter]');
     if (!button) return;
@@ -133,11 +146,11 @@ async function initPublications() {
     if (!filtered.length) { root.innerHTML = '<p class="empty-state">No publications match that search.</p>'; return; }
     let year = '';
     root.innerHTML = filtered.map(pub => {
-      const heading = pub.year !== year ? `<h2 class="pub-year">${year = pub.year}</h2>` : '';
+      const heading = pub.year !== year ? `<h2 class="pub-year">${escapeText(year = pub.year)}</h2>` : '';
       const venue = pub.journal || pub.publisher || '';
       const linkMap = [['url','Paper'], ['doi','DOI'], ['pdf','PDF'], ['code','Code'], ['data','Data']];
-      const links = linkMap.filter(([key]) => pub[key]).map(([key,label]) => `<a href="${key === 'doi' ? `https://doi.org/${pub[key]}` : pub[key]}">${label}</a>`).join('');
-      return `${heading}<article class="publication"><div><h3>${pub.title}</h3><p>${pub.author}</p><p class="pub-meta">${venue}${venue ? ' · ' : ''}${pub.year}${pub.keywords ? ` · ${pub.keywords}` : ''}</p></div><div class="pub-links">${links}</div></article>`;
+      const links = linkMap.filter(([key]) => pub[key]).map(([key,label]) => `<a href="${escapeAttribute(key === 'doi' ? `https://doi.org/${pub[key]}` : pub[key])}">${label}</a>`).join('');
+      return `${heading}<article class="publication"><div><h3>${escapeText(pub.title)}</h3><p>${escapeText(pub.author)}</p><p class="pub-meta">${escapeText(venue)}${venue ? ' · ' : ''}${escapeText(pub.year)}${pub.keywords ? ` · ${escapeText(pub.keywords)}` : ''}</p></div><div class="pub-links">${links}</div></article>`;
     }).join('');
   };
   if (input) input.addEventListener('input', () => render(input.value));
@@ -148,7 +161,7 @@ async function initResources() {
   const root = $('[data-resources]');
   if (!root) return;
   const items = await loadJSON('data/resources.yml');
-  root.innerHTML = items.map((item, i) => `<article class="resource-card"><div class="resource-icon" aria-hidden="true">${String(i + 1).padStart(2, '0')}</div><div><p class="eyebrow">${item.category}</p><h3>${item.title}</h3><p>${item.description}</p><a class="text-link" href="${item.url}">${item.linkLabel}</a></div></article>`).join('');
+  root.innerHTML = items.map((item, i) => `<article class="resource-card"><div class="resource-icon" aria-hidden="true">${String(i + 1).padStart(2, '0')}</div><div><p class="eyebrow">${escapeText(item.category)}</p><h3>${escapeText(item.title)}</h3><p>${richHTML(item.description)}</p><a class="text-link" href="${escapeAttribute(item.url)}">${escapeText(item.linkLabel)}</a></div></article>`).join('');
 }
 
 function setYear() { $$('[data-year]').forEach(node => node.textContent = new Date().getFullYear()); }
@@ -157,5 +170,7 @@ initNavigation();
 setYear();
 Promise.all([initSlider(), initFeaturedProjects(), initNews(), initPeople(), initProjects(), initPublications(), initResources()]).catch(error => {
   console.error(error);
-  $$('[data-loading]').forEach(node => node.innerHTML = '<p class="empty-state">Content could not be loaded. Preview the site through a local web server, as described in the README.</p>');
+  $$('[data-loading]').forEach(node => {
+    if (/^Loading\b/.test(node.textContent.trim())) node.innerHTML = '<p class="empty-state">Content could not be loaded. Preview the site through a local web server, as described in the README.</p>';
+  });
 });

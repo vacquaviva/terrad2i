@@ -27,6 +27,16 @@ The `.yml` files use JSON syntax, which is valid YAML. Keep the existing punctua
 
 Images live under `assets/`. Use web-friendly JPG, PNG, or WebP files, then refer to them with paths such as `assets/projects/example.jpg`.
 
+## Updating content
+
+After editing the files in `data/`, regenerate the static sub-page content before committing:
+
+```bash
+node scripts/prerender.mjs
+```
+
+This keeps the HTML indexable without JavaScript while preserving the interactive JavaScript enhancements.
+
 ## Publish with GitHub Pages
 
 1. Create a GitHub repository and push this folder to its default branch.
@@ -44,6 +54,7 @@ assets/                 Images and logo
 css/styles.css          Shared visual system and responsive layout
 data/                   Editable content
 js/main.js              Data loading, carousel, news, filters, and search
+scripts/prerender.mjs   Static sub-page content generator
 index.html              Home
 people.html             People
 projects.html           Projects
